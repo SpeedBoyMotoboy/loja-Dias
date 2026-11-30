@@ -125,7 +125,7 @@ def ler_tsv(arqs):
 def main():
     arqs = [Path(a) for a in sys.argv[1:] if not a.startswith("--")]
     base = list(csv.DictReader(open(RAIZ / "dados/produtos.csv", encoding="utf-8")))
-    moto = [r for r in base if r.get("tipo") != "carro"]
+    moto = [r for r in base if r.get("tipo") != "carro" or (r.get("fornecedor") or "Laguna") != "Laguna"]  # carro de outra fonte (ex.: amortecedor sob encomenda) fica
     skus_moto = {r["sku"] for r in moto}
     novos, fora, sem_preco, vistos = [], [], 0, set()
     for r in ler_tsv(arqs):
