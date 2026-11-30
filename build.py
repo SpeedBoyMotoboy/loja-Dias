@@ -527,7 +527,7 @@ def black_friday(ps, destaque):
 
 PORTAS = '''<section><div class="wrap split">
 <a class="door" href="catalogo.html?tipo=moto"><span class="eyebrow">Peças de</span><b>Moto</b><span>Relação, freio, bateria, vela, cabos, pneus e óleo para CG, Biz, Pop, Bros, Factor, Fazer e mais.</span></a>
-<a class="door" href="catalogo.html?tipo=carro"><span class="eyebrow">Peças de</span><b>Carro</b><span>Pastilha e disco, filtros, velas, palhetas, bateria e correia para Onix, HB20, Gol, Argo e mais.</span></a>
+<a class="door" href="catalogo.html?tipo=carro"><span class="eyebrow">Peças de</span><b>Carro</b><span>Pastilha e disco, filtros, velas, palhetas e correia para Onix, HB20, Gol, Argo e mais.</span></a>
 </div></section>'''
 
 def home(ps, artifact=False):
@@ -737,7 +737,7 @@ def home_vitrine(artifact=False):
 <div class="chips"><span class="chip"><i></i>Pedido até {CFG["corte_mesmo_dia"]}, entrega até {CFG["entrega_ate"]}</span>{f'<span class="chip"><i></i>Frete grátis acima de {brl(GRATIS)}</span>' if GRATIS and FRETE_OK else ""}<span class="chip"><i></i>Pix copia e cola</span><span class="chip"><i></i>Troca garantida</span></div>
 </div></div>
 <section><div class="wrap split">
-<a class="door" href="pedido.html?tipo=moto"><span class="eyebrow">Peças de</span><b>Moto</b><span>Relação, freio, bateria, vela, cabos, pneus, óleo, filtros e elétrica para CG, Biz, Pop, Bros, Factor, Fazer, NMax e mais.</span></a>{"" if SO_MOTO else '\n<a class="door" href="pedido.html?tipo=carro"><span class="eyebrow">Peças de</span><b>Carro</b><span>Pastilha e disco, filtros, velas, palhetas, bateria, lâmpadas e correia para Onix, HB20, Gol, Argo, Strada e mais.</span></a>'}
+<a class="door" href="pedido.html?tipo=moto"><span class="eyebrow">Peças de</span><b>Moto</b><span>Relação, freio, bateria, vela, cabos, pneus, óleo, filtros e elétrica para CG, Biz, Pop, Bros, Factor, Fazer, NMax e mais.</span></a>{"" if SO_MOTO else '\n<a class="door" href="pedido.html?tipo=carro"><span class="eyebrow">Peças de</span><b>Carro</b><span>Pastilha e disco, filtros, velas, palhetas, lâmpadas e correia para Onix, HB20, Gol, Argo, Strada e mais.</span></a>'}
 </div></section>
 <section><div class="wrap"><h2>Como funciona</h2><ol class="steps">
 <li><b>Diga o que precisa</b><span>Peça, modelo e ano do veículo. Se tiver, mande foto da peça antiga.</span></li>
@@ -1088,7 +1088,7 @@ def carro():
         wa = f'https://wa.me/{CFG["whatsapp"]}?text={quote(msg)}'
         corpo = f"""<section><div class="wrap prose embreve" style="max-width:680px"><p class="breve">Em breve</p>
 <h1>Peças de carro</h1>
-<p class="lead">Estamos montando o catálogo de carro: pastilha, filtros, vela, palheta, bateria e lâmpadas, com a mesma entrega por motoboy no dia.</p>
+<p class="lead">Estamos montando o catálogo de carro: pastilha e disco, filtros, vela, palheta, lâmpadas e correia, com a mesma entrega por motoboy no dia.</p>
 <p>Precisa de uma peça de carro agora? Mande o carro, o ano e a peça no WhatsApp. A gente procura e responde com preço e prazo antes de você pagar qualquer coisa.</p>
 <p><a class="btn wa" href="{wa}" target="_blank" rel="noopener">Perguntar no WhatsApp</a></p>
 <p><a href="catalogo.html?tipo=moto">Ver as peças de moto</a></p></div></section>"""
