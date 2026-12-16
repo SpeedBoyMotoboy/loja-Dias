@@ -55,6 +55,7 @@
   "frete_gratis_acima": 129.9,
   "entrega_ate": "18h",
   "so_moto": true,
+  "carro_no_site": false,
   "firebase": {
     "apiKey": "AIzaSyDJawjGeT5J9i5LzR2-l1qGDvG3MBug8dQ",
     "authDomain": "loja-dias-7163.firebaseapp.com",

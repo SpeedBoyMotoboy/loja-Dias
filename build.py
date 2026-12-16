@@ -39,6 +39,9 @@ CATS = {"freio": "Freios", "transmissao": "Relação e correias", "filtro": "Fil
         "pneu": "Pneus e câmaras", "palheta": "Palhetas", "acessorio": "Retrovisor, manete e acessórios", "kit": "Kits prontos", "suspensao": "Suspensão e retentores",
         "motor": "Motor e embreagem", "roda": "Rolamentos e rodas"}
 SO_MOTO = CFG.get("so_moto", False)  # Luan 24/11: por enquanto só 2 rodas
+# Luan 16/12: "tirar a de carro por enquanto". carro_no_site=false esconde peças, botão e páginas de carro.
+# Dados e robô da Laguna ficam intactos; para religar, pôr true no config.json.
+CARRO_NO_SITE = CFG.get("carro_no_site", True)
 TIPOS = {"moto": "Moto", "carro": "Carro"}
 ICON = {
  "transmissao": '<circle cx="20" cy="32" r="12"/><circle cx="20" cy="32" r="3"/><circle cx="48" cy="32" r="7"/><path d="M20 20 48 25M20 44l28-5"/>',
@@ -337,6 +340,8 @@ def catbar():
 TEM_CARRO = False  # preenchido em main()
 
 def seletor_veiculo(ativo="moto"):
+    if not CARRO_NO_SITE:
+        return ""
     carro = "catalogo.html?tipo=carro" if TEM_CARRO else "carro.html"
     breve = "" if TEM_CARRO else '<small>em breve</small>'
     cur = lambda t: ' aria-current="true"' if t == ativo else ""
@@ -943,6 +948,8 @@ def indique(ps):
     pagina("indique.html", "Indique e ganhe | Loja Dias Peças",
            f"Mande o seu link da Loja Dias e ganhe {c} de comissão no Pix em cada venda.", corpo)
 
+PECAS_GRANDES = '''<h2 style="margin-top:28px">Peças grandes</h2><p>Quase tudo vai de moto. Peça de carro que não cabe na moto, ou pedido acima de 20 kg, vai de Fiorino: R$ 50 em Vitória, Vila Velha e Cariacica, e R$ 60 em Serra e Viana, sem frete grátis e com Pix antes da entrega. A loja combina o horário pelo WhatsApp.</p><p>A loja vende só pela internet e não tem balcão para retirada. Não vendemos para-choque, capô, portas, para-lama, vidros nem motor completo.</p>'''
+
 def entrega():
     corpo = f'''<section><div class="wrap prose"><h1>Entrega e fretes</h1>
 <p>Entregamos com motoboy em toda a Grande Vitória. Pedidos confirmados até {CFG["corte_mesmo_dia"]} chegam até as {CFG["entrega_ate"]} do mesmo dia. Pedidos depois desse horário chegam no dia seguinte.</p>
@@ -951,7 +958,7 @@ def entrega():
  '<p><b>Pagando na entrega:</b> o motoboy chega, você faz o Pix para a loja e ele entrega a peça assim que o Pix aparecer na conta da loja. Print de comprovante não vale, a confirmação é no banco da loja. Leva menos de um minuto. Não aceitamos dinheiro nem cartão.</p>'
  '<p>Pedido de até R$ 150 você paga todo na entrega. Acima de R$ 150, você paga um sinal de R$ 15 no Pix na hora do pedido, que a loja usa para separar a sua peça, e o resto na entrega. Peça de R$ 250 ou mais é paga no Pix antes da entrega.</p>'
  '<p>Às 11h45 a loja confirma seu endereço pelo WhatsApp antes de separar os pedidos do dia.</p>') if NA_ENTREGA else f'<h2 style="margin-top:28px">Pagamento</h2><p>Pix na hora do pedido, com o Pix copia e cola do valor exato. A peça sai para entrega assim que o Pix cai na conta da loja. Pagamento só pelo site ou pelo WhatsApp oficial da loja, {e(CFG["whatsapp_exibir"])}. O motoboy não cobra nada na porta.</p>'}
-<h2 style="margin-top:28px">Peças grandes</h2><p>Quase tudo vai de moto. Peça de carro que não cabe na moto, ou pedido acima de 20 kg, vai de Fiorino: R$ 50 em Vitória, Vila Velha e Cariacica, e R$ 60 em Serra e Viana, sem frete grátis e com Pix antes da entrega. A loja combina o horário pelo WhatsApp.</p><p>A loja vende só pela internet e não tem balcão para retirada. Não vendemos para-choque, capô, portas, para-lama, vidros nem motor completo.</p></div></section>'''
+{PECAS_GRANDES if CARRO_NO_SITE else '<p style="margin-top:28px">A loja vende só pela internet e não tem balcão para retirada.</p>'}</div></section>'''
     pagina("entrega.html", "Entrega e fretes na Grande Vitória | Loja Dias Peças",
            "Fretes e prazos de entrega por motoboy em Vitória, Vila Velha, Serra, Cariacica e Viana.", corpo)
 
@@ -1165,6 +1172,8 @@ def main():
         shutil.copy(RAIZ / "assets" / f, DIST / "assets" / f)
     global VITRINE, AVAL, TEM_CARRO, SO_MOTO
     ps = carregar()
+    if not CARRO_NO_SITE:
+        ps = [p for p in ps if p["tipo"] != "carro"]
     TEM_CARRO = any(p["tipo"] == "carro" for p in ps)
     SO_MOTO = SO_MOTO and not TEM_CARRO  # chegou peça de carro: textos e filtros voltam a falar de moto e carro
     VITRINE = not ps
