@@ -6,3 +6,4 @@ firestore.rules
 dados/fora_sem_moto.txt
 dados/pausados.csv
 dados/varredura.txt
+dados/painel.key

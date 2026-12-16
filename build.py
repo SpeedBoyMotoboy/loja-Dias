@@ -1036,7 +1036,7 @@ def admin():
 .painel .lbl{display:block;font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 .wafloat,.buybar{display:none!important}
 </style>"""
-    corpo = css + '''<section><div class="wrap prose painel"><h1>Pedidos da loja</h1><div id="admin"><p class="note">Carregando…</p></div></div></section>'''
+    corpo = css + '''<section><div class="wrap prose painel"><h1>Pedidos da loja</h1><a class="btn pbig" href="painel.html">📊 Abrir o Painel de vendas (novo)</a><div id="admin"><p class="note">Carregando…</p></div></div></section>'''
     out = head("Pedidos | Loja Dias", "Tela da loja.", "admin.html").replace("<title>", '<meta name="robots" content="noindex,nofollow"><title>', 1) \
         + '<header class="top"><div class="wrap"><a class="logo" href="index.html">Loja <span>Dias</span> Peças</a></div></header>' + "<main>" + corpo + "</main>" + rodape().replace('<script type="module" src="assets/conta.js"></script>', '<script type="module" src="assets/admin.js"></script>')
     # app do painel (26/11): ícone próprio "Vendas" que abre direto no painel, não na loja
@@ -1050,6 +1050,89 @@ def admin():
                   {"src": "img/painel-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}, ensure_ascii=False), encoding="utf-8")
     # service worker mínimo: não guarda nada (pedido sempre ao vivo), só deixa o Chrome instalar como app
     (DIST / "painel-sw.js").write_text('self.addEventListener("install",()=>self.skipWaiting());self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));self.addEventListener("fetch",()=>{});\n', encoding="utf-8")
+
+# PAINEL DE VENDAS (16/12, Luan: "bem didático, ver preço, ganho e vendas"). O custo da Real não pode ir aberto
+# (o repositório e o site são públicos): vai cifrado em assets/custos.bin. A chave fica fora do git, em
+# /mnt/project-files/loja-dias/privado/painel.key (ou dados/painel.key, ou a variável PAINEL_CHAVE), e chega ao
+# aparelho do Luan uma vez pelo link painel.html#chave=... Sem a chave, o painel abre sem o ganho.
+# Cifra: bloco i do fluxo = SHA-256(chave + nonce + i); bytes 16-24 = SHA-256(chave + "loja-dias-ok") para conferir a chave.
+def chave_painel():
+    import base64
+    v = os.environ.get("PAINEL_CHAVE", "").strip()
+    for f in (RAIZ / "dados/painel.key", Path("/mnt/project-files/loja-dias/privado/painel.key")):
+        if not v and f.exists():
+            v = f.read_text().strip()
+    if not v:
+        return None
+    return base64.urlsafe_b64decode(v + "=" * (-len(v) % 4))
+
+def custos_cifrados():
+    import hashlib
+    k = chave_painel()
+    if not k or EXEMPLO:
+        print("AVISO: sem chave do painel; painel.html vai abrir sem o ganho (assets/custos.bin não gerado)")
+        return
+    c = {}
+    for r in csv.DictReader(open(RAIZ / "dados/produtos.csv", encoding="utf-8")):
+        if r["sku"].strip() and (r.get("custo") or "").strip():
+            c[r["sku"].strip()] = [round(float(r["custo"]), 2), int(r["estoque"] or 0)]
+    dado = json.dumps({"gerado": date.today().strftime("%d/%m/%Y"), "c": c}, separators=(",", ":")).encode()
+    nonce = os.urandom(16)
+    out = bytearray(len(dado))
+    for i in range(0, len(dado), 32):
+        ks = hashlib.sha256(k + nonce + (i // 32).to_bytes(4, "big")).digest()
+        for j in range(min(32, len(dado) - i)):
+            out[i + j] = dado[i + j] ^ ks[j]
+    (DIST / "assets/custos.bin").write_bytes(nonce + hashlib.sha256(k + b"loja-dias-ok").digest()[:8] + bytes(out))
+
+def painel():
+    css = """<style>
+.vpainel{max-width:760px}.vpainel h1{font-size:30px;margin:6px 0 8px}
+.vabas{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
+.vabas button{border:2px solid var(--blue);background:var(--surface);color:var(--blue);border-radius:12px;padding:12px 4px;font:inherit;font-size:17px;font-weight:700}
+.vabas button.on{background:var(--blue);color:#fff}
+.vbolha{background:#C62828;color:#fff;border-radius:20px;padding:0 7px;font-size:14px}
+.vper{display:flex;gap:6px;overflow-x:auto;padding:8px 0;-webkit-overflow-scrolling:touch}
+.vper button{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:20px;padding:8px 14px;font:inherit;font-size:15px}
+.vper button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.vtiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0}
+.vtile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:2px}
+.vtile span{font-size:14px;color:var(--muted)}.vtile b{font-size:26px;line-height:1.15}.vtile small{font-size:12px;color:var(--muted)}
+.vtile.verde{background:#e8f5e9;border-color:#a5d6a7}.vtile.verde b{color:#1b5e20}
+.vbox{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}.vbox h2{font-size:19px;margin:0 0 8px}
+.vconta div{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:16px}
+.vconta div b{white-space:nowrap}.vconta .menos b{color:#b71c1c}.vconta small{color:var(--muted)}
+.vconta .total{border-bottom:0;border-top:2px solid var(--ink);font-size:19px}.vconta .total b{color:#1b5e20}
+.vgraf{width:100%;height:auto;display:block}.leg{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px}.leg.az{background:#002776}.leg.vd{background:#2E7D32}
+.vtab{width:100%;border-collapse:collapse;font-size:15px}.vtab th{text-align:left;color:var(--muted);font-weight:600;font-size:13px}
+.vtab td,.vtab th{padding:6px 4px;border-bottom:1px solid var(--line)}.vtab td:not(:first-child),.vtab th:not(:first-child){text-align:right;white-space:nowrap}
+.valerta{display:block;width:100%;text-align:left;background:#fdecea;color:#8a1c12;border:0;border-radius:10px;padding:11px 12px;font:inherit;font-weight:600;margin:6px 0}
+.vped{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;display:grid;gap:8px}
+.vtopo{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.vchip{color:#fff;border-radius:20px;padding:4px 12px;font-size:14px;font-weight:700}
+.vnome{display:flex;justify-content:space-between;gap:8px;font-size:18px}
+.vit td{font-size:14px}
+.vtab{table-layout:auto;border:0;border-radius:0;display:table}.vtab td:first-child,.vtab th:first-child{width:auto;white-space:normal!important;overflow-wrap:anywhere}.vtab td:not(:first-child),.vtab th:not(:first-child){width:auto}.vtab col.n{width:44px}.vtab col.v{width:92px}
+.vganho{background:#e8f5e9;border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}
+.vganho b{font-size:22px;color:#1b5e20}.vganho small{grid-column:1/-1;color:#33691e;font-size:12px}
+.vfazer{background:var(--gold-soft,#fff6d6);color:#3a2d00;border-radius:10px;padding:10px 12px;font-size:16px;font-weight:600;margin:0}
+.vgrande{width:100%;min-height:54px;font-size:18px}.vacoes{display:flex;gap:6px;flex-wrap:wrap}
+.vvazio{text-align:center;padding:30px 10px;font-size:18px;color:var(--muted)}
+#vbusca{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:var(--surface);color:var(--ink);margin-top:8px}
+.vord{display:block;margin:4px 0;font-size:15px}.vord select{font:inherit;padding:6px;border-radius:8px}
+.vpreco{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:4px}
+.vpreco a{font-weight:700;color:var(--ink)}.vpreco small{color:var(--muted)}
+.vpnums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.vpnums span{background:var(--bg);border-radius:8px;padding:6px;font-size:12px;color:var(--muted);display:grid}
+.vpnums b{font-size:16px;color:var(--ink)}.vpnums em{font-style:normal;font-size:11px}.vpnums .bom b{color:#1b5e20}.vpnums .ruim{background:#fdecea}.vpnums .ruim b{color:#b71c1c}
+.vlogin{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:8px}.vlogin h2{margin:0}
+.vlink{background:none;border:0;color:var(--blue);text-decoration:underline;font:inherit;padding:0;cursor:pointer}.vrodape{margin-top:20px}
+@media(min-width:700px){.vtiles{grid-template-columns:repeat(4,1fr)}}
+.wafloat,.buybar{display:none!important}
+</style>"""
+    corpo = css + '''<section><div class="wrap prose vpainel"><h1>Painel de vendas</h1><div id="painel"><p class="note">Carregando…</p></div></div></section>'''
+    out = head("Painel | Loja Dias", "Tela da loja.", "painel.html").replace("<title>", '<meta name="robots" content="noindex,nofollow"><title>', 1) \
+        + '<header class="top"><div class="wrap"><a class="logo" href="index.html">Loja <span>Dias</span> Peças</a></div></header>' + "<main>" + corpo + "</main>" + rodape().replace('<script type="module" src="assets/conta.js"></script>', '<script type="module" src="assets/painel.js"></script>')
+    (DIST / "painel.html").write_text(out, encoding="utf-8")
+    custos_cifrados()
 
 def moderar():
     corpo = '''<section><div class="wrap prose" style="max-width:860px"><h1>Avaliações para conferir</h1><div id="moderar"><p class="note">Carregando…</p></div></div></section>'''
@@ -1132,7 +1215,7 @@ def extras(ps):
     urls = ["", "pedido.html" if VITRINE else "catalogo.html", "entrega.html", "trocas.html"] + (["indique.html"] if IND and not VITRINE else []) + [f"entrega-{c['slug']}.html" for c in CFG["cidades"]] + [f"{sl}.html" for _, sl, _, _ in MOTOS_ATIVAS] + [f"{sl}.html" for _, sl, _, _ in CATS_ATIVAS] + [p["url"] for p in ps]
     (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"<url><loc>{URL}/{u}</loc><lastmod>{hoje}</lastmod></url>\n" for u in urls) + "</urlset>\n", encoding="utf-8")
-    (DIST / "robots.txt").write_text(f"User-agent: *\nDisallow: /carrinho.html\nDisallow: /minha-conta.html\nDisallow: /admin.html\nDisallow: /moderar.html\nDisallow: /_artifact_index.html\nSitemap: {URL}/sitemap.xml\n", encoding="utf-8")
+    (DIST / "robots.txt").write_text(f"User-agent: *\nDisallow: /carrinho.html\nDisallow: /minha-conta.html\nDisallow: /admin.html\nDisallow: /painel.html\nDisallow: /moderar.html\nDisallow: /_artifact_index.html\nSitemap: {URL}/sitemap.xml\n", encoding="utf-8")
     itens = "".join(f'''<item><g:id>{xesc(p["sku"])}</g:id><g:title>{xesc(p["nome"])}</g:title><g:description>{xesc(p["descricao"])}</g:description>
 <g:link>{URL}/{p["url"]}</g:link>{f"<g:image_link>{URL}/{p['fotos'][0]}</g:image_link>" if p["fotos"] else ""}{"".join(f"<g:additional_image_link>{URL}/{f}</g:additional_image_link>" for f in p["fotos"][1:10])}<g:availability>{"in_stock" if p["estoque"] > 0 else "out_of_stock"}</g:availability>
 <g:price>{p["preco"]:.2f} BRL</g:price><g:brand>{xesc(p["marca"])}</g:brand><g:mpn>{xesc(p["sku"])}</g:mpn><g:condition>new</g:condition>
@@ -1168,7 +1251,7 @@ def main():
     (DIST / "assets").mkdir(parents=True)
     if (RAIZ / "img").exists():
         shutil.copytree(RAIZ / "img", DIST / "img")
-    for f in ("style.css", "app.js", "conta.js", "admin.js", "avaliacoes.js", "moderar.js"):
+    for f in ("style.css", "app.js", "conta.js", "admin.js", "avaliacoes.js", "moderar.js", "painel.js"):
         shutil.copy(RAIZ / "assets" / f, DIST / "assets" / f)
     global VITRINE, AVAL, TEM_CARRO, SO_MOTO
     ps = carregar()
@@ -1189,7 +1272,7 @@ def main():
         if IND:
             indique(ps)
         if FIREBASE:
-            minha_conta(); admin(); moderar()
+            minha_conta(); admin(); painel(); moderar()
     for p in ps: produto(p, ps)
     for c in CFG["cidades"]: cidade(c, ps)
     for n, sl, fams, marca in MOTOS_ATIVAS: pagina_moto(n, sl, fams, marca, ps)
